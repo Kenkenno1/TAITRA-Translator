@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TAITRA Translator v1.12.0 · 多語翻譯交件平台</title>
+<title>TAITRA Translator v1.12.1 · 多語翻譯交件平台</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -632,14 +632,14 @@
 </main>
 
 <footer class="mini">
-  獨立工具<span class="sep">·</span>非官方產品<span class="sep">·</span><span class="ver">v1.12.0</span>
+  獨立工具<span class="sep">·</span>非官方產品<span class="sep">·</span><span class="ver">v1.12.1</span>
 </footer>
 
 <!-- KB Drawer -->
 <div class="drawer-overlay" id="drawer-overlay"></div>
 <aside class="drawer" id="drawer">
   <h2>系統設定
-    <span class="kb-ver">v1.12.0</span>
+    <span class="kb-ver">v1.12.1</span>
     <button class="x" id="drawer-close">×</button>
   </h2>
   <div class="hint" style="color:var(--mute);font-size:12.5px;margin:8px 0 18px;line-height:1.65">
@@ -662,7 +662,7 @@
   <div class="field">
     <label class="lbl">Translation Model（Gemini）</label>
     <select id="translation-model" style="width:100%;padding:11px 14px;border:1px solid var(--rule);border-radius:0;font-size:13px;background:#fdfaf2"></select>
-    <div class="hint">預設使用穩定的 Gemini 2.5 Flash；需要速度可選 Flash-Lite，需要品質可選 Pro。Preview 模型可能較快，但較容易遇到限流或停用。</div>
+    <div class="hint">一般翻譯只使用兩個核准 GA 模型，預設 Gemini 3.5 Flash-Lite；翻譯請求的思考程度固定為 Low。</div>
   </div>
   <div class="field">
     <label class="lbl">QA Model（Claude）</label>
@@ -672,7 +672,7 @@
   <div class="field">
     <label class="lbl">Polish Model</label>
     <select id="polish-model" style="width:100%;padding:11px 14px;border:1px solid var(--rule);border-radius:0;font-size:13px;background:#fdfaf2"></select>
-    <div class="hint">預設 Gemini 2.5 Flash（穩定、速度與品質平衡）；Claude opt-in 適合 nuanced stylistic edit。</div>
+    <div class="hint">預設 Gemini 3.6 Flash（思考 Medium）；Gemini 3.5 Flash-Lite 為成本優先選項，Claude 仍可 opt-in。</div>
   </div>
 
   <h3>翻譯選項 / OPTIONS</h3>
@@ -690,7 +690,7 @@
       <span>啟用品質檢查 / QA</span>
     </label>
   </div>
-  <div class="hint">v1.11：預設「穩定模型 + 潤稿 ON / OCR OFF / QA ON」。需要快速翻譯時可關 QA（同時跳過自動修復），但會失去 register/合規/術語把關。OCR：圖中字辨識 + image_texts.tsv（無圖時自動 no-op）。</div>
+  <div class="hint">v1.12.1：翻譯預設 3.5 Flash-Lite + Low；Gemini 潤稿預設 3.6 Flash + Medium；OCR 固定 3.5 Flash-Lite + Low 並使用高解析度。OCR 是已知品質降檔，未經真實素材 A/B 前只代表接線完成。需要快速翻譯時可關 QA（同時跳過 QA 自動修復），但會失去 register/合規/術語把關。</div>
 
   <div class="field" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
     <div>
@@ -954,26 +954,19 @@ function setDocxLang(rNode, langEntry) {
   }
 }
 
+const GEMINI_MODEL_IDS = Object.freeze({
+  flashLite: 'gemini-3.5-flash-lite',
+  flash: 'gemini-3.6-flash',
+});
+
 const MODELS = {
-  // v1.11 — Translation model is now user-selectable instead of hard-coded.
-  // Production default favors the stable 2.5 Flash family for better uptime;
-  // fast / preview / quality options stay available in the drawer.
-  translation: 'gemini-2.5-flash',
-  translation_fallback: 'gemini-2.5-flash',
+  // v1.12.1 — Only the two approved GA Gemini models remain selectable.
+  // Translation defaults to Flash-Lite; semantic request profiles below own
+  // thinking level, output budget, and fixed repair/OCR routes.
+  translation: GEMINI_MODEL_IDS.flashLite,
   translation_options: [
-    { id: 'gemini-2.5-flash',              label: 'Gemini 2.5 Flash（穩定平衡，預設）' },
-    { id: 'gemini-2.5-flash-lite',         label: 'Gemini 2.5 Flash-Lite（最快／最低成本）' },
-    { id: 'gemini-2.5-pro',                label: 'Gemini 2.5 Pro（高品質，較慢）' },
-    { id: 'gemini-3-flash-preview',        label: 'Gemini 3 Flash Preview（新功能，較可能限流）' },
-    { id: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash-Lite Preview（高速 preview）' },
-    { id: 'gemini-3.1-pro-preview',        label: 'Gemini 3.1 Pro Preview（最高品質 preview）' },
-  ],
-  // v1.0: Vision OCR uses Pro by default (better at small/stylized banner text).
-  // Available alternatives in UI dropdown.
-  vision_options: [
-    { id: 'gemini-3.1-pro-preview',        label: 'Gemini 3.1 Pro Preview (best OCR)' },
-    { id: 'gemini-2.5-pro',                label: 'Gemini 2.5 Pro (stable OCR fallback)' },
-    { id: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash-Lite Preview (cheaper, may miss faint text)' },
+    { id: GEMINI_MODEL_IDS.flashLite, label: 'Gemini 3.5 Flash-Lite（預設／成本優先｜思考 Low）' },
+    { id: GEMINI_MODEL_IDS.flash,     label: 'Gemini 3.6 Flash（品質優先｜翻譯思考 Low）' },
   ],
   // Claude list per Anthropic docs. Opus 4.7 = strongest QA; Sonnet 4.6 = faster.
   claude_options: [
@@ -982,14 +975,11 @@ const MODELS = {
     { id: 'claude-sonnet-4-6',       label: 'Claude Sonnet 4.6（平衡，$3/$15）' },
     { id: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5（最快，$1/$5 — 不建議嚴格 QA）' },
   ],
-  // v1.11 — Polish model options refreshed. Gemini default keeps polish cheap;
-  // Claude remains opt-in for more nuanced editing.
+  // v1.12.1 — Gemini polish defaults to 3.6 Flash + medium. Flash-Lite remains
+  // an explicit economy choice; the two established Claude choices stay opt-in.
   polish_options: [
-    { id: 'gemini-2.5-flash',              label: 'Gemini 2.5 Flash（穩定平衡，預設）' },
-    { id: 'gemini-2.5-flash-lite',         label: 'Gemini 2.5 Flash-Lite（最快／最低成本）' },
-    { id: 'gemini-3-flash-preview',        label: 'Gemini 3 Flash Preview（新功能）' },
-    { id: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash-Lite Preview（高速 preview）' },
-    { id: 'gemini-3.1-pro-preview',        label: 'Gemini 3.1 Pro Preview（高品質但慢）' },
+    { id: GEMINI_MODEL_IDS.flash,           label: 'Gemini 3.6 Flash（預設／品質優先｜思考 Medium）' },
+    { id: GEMINI_MODEL_IDS.flashLite,       label: 'Gemini 3.5 Flash-Lite（成本優先｜思考 Medium）' },
     { id: 'claude-opus-4-7',               label: 'Claude Opus 4.7（高品質，opt-in）' },
     { id: 'claude-sonnet-4-6',             label: 'Claude Sonnet 4.6（中等／較快）' },
   ],
@@ -999,6 +989,119 @@ const MODELS = {
     { id: 'claude-opus-4-7',               label: 'Claude Opus 4.7（最強，較慢）' },
   ],
 };
+
+// v1.12.1 — Model persistence is validated per setting. A single Gemini-only
+// allowlist would erase valid Claude QA/Strategy/Polish choices, so each setting
+// has its own exact-token policy. The function returns a fresh settings object;
+// callers decide whether to persist it.
+const MODEL_SETTING_POLICIES = Object.freeze({
+  translation_model: Object.freeze({
+    allowed: Object.freeze([GEMINI_MODEL_IDS.flashLite, GEMINI_MODEL_IDS.flash]),
+    fallback: GEMINI_MODEL_IDS.flashLite,
+  }),
+  vision_model: Object.freeze({
+    allowed: Object.freeze([GEMINI_MODEL_IDS.flashLite]),
+    fallback: GEMINI_MODEL_IDS.flashLite,
+  }),
+  polish_model: Object.freeze({
+    allowed: Object.freeze([
+      GEMINI_MODEL_IDS.flash,
+      GEMINI_MODEL_IDS.flashLite,
+      'claude-opus-4-7',
+      'claude-sonnet-4-6',
+    ]),
+    fallback: GEMINI_MODEL_IDS.flash,
+  }),
+  claude_model: Object.freeze({
+    allowed: Object.freeze(MODELS.claude_options.map(m => m.id)),
+    fallback: 'claude-opus-4-7',
+  }),
+  strategy_model: Object.freeze({
+    allowed: Object.freeze(MODELS.strategy_options.map(m => m.id)),
+    fallback: 'claude-sonnet-4-6',
+  }),
+});
+
+function normalizeModelSettings(settings, source = 'runtime') {
+  const normalized = settings && typeof settings === 'object' && !Array.isArray(settings)
+    ? { ...settings }
+    : {};
+  for (const [key, policy] of Object.entries(MODEL_SETTING_POLICIES)) {
+    const value = normalized[key];
+    if (!policy.allowed.includes(value)) {
+      if (value !== undefined && value !== null) {
+        const displayValue = value === '' ? '(empty)' : String(value).slice(0, 80);
+        console.warn(`[模型設定] ${source}.${key}=${displayValue} 不在核准清單，改用 ${policy.fallback}`);
+      }
+      normalized[key] = policy.fallback;
+    }
+  }
+  return normalized;
+}
+
+function normalizeKBModelSettings(kb, source = 'kb') {
+  const normalizedKB = kb && typeof kb === 'object' ? kb : {};
+  normalizedKB.settings = normalizeModelSettings(normalizedKB.settings, source);
+  return normalizedKB;
+}
+
+// Central, code-owned request policy. Callers choose a semantic profile; this
+// resolver owns model overrides, lower-case thinkingLevel, and output headroom.
+// maxOutputTokens values are policy headroom (not a cost cap): translation-like
+// paths handle up to 25 items / ~6k input tokens; polish up to 40 / ~8k; OCR is
+// a compact two-field array. True usage must be calibrated only after API approval.
+const GEMINI_REQUEST_PROFILES = Object.freeze({
+  translation: Object.freeze({
+    allowedModels: MODEL_SETTING_POLICIES.translation_model.allowed,
+    defaultModel: GEMINI_MODEL_IDS.flashLite,
+    thinkingLevel: 'low',
+    maxOutputTokens: 32768,
+  }),
+  formatRepair: Object.freeze({
+    allowedModels: MODEL_SETTING_POLICIES.translation_model.allowed,
+    defaultModel: GEMINI_MODEL_IDS.flashLite,
+    thinkingLevel: 'low',
+    maxOutputTokens: 32768,
+  }),
+  qaRepair: Object.freeze({
+    fixedModel: GEMINI_MODEL_IDS.flash,
+    thinkingLevel: 'medium',
+    maxOutputTokens: 32768,
+  }),
+  cleanlinessRepair: Object.freeze({
+    fixedModel: GEMINI_MODEL_IDS.flashLite,
+    thinkingLevel: 'low',
+    maxOutputTokens: 32768,
+  }),
+  polish: Object.freeze({
+    allowedModels: Object.freeze([GEMINI_MODEL_IDS.flash, GEMINI_MODEL_IDS.flashLite]),
+    defaultModel: GEMINI_MODEL_IDS.flash,
+    thinkingLevel: 'medium',
+    maxOutputTokens: 32768,
+  }),
+  visionOcr: Object.freeze({
+    fixedModel: GEMINI_MODEL_IDS.flashLite,
+    thinkingLevel: 'low',
+    maxOutputTokens: 16384,
+    mediaResolution: 'MEDIA_RESOLUTION_HIGH',
+  }),
+});
+
+function resolveGeminiRequestProfile(profileName, requestedModel) {
+  const spec = GEMINI_REQUEST_PROFILES[profileName];
+  if (!spec) throw new Error(`Unknown Gemini request profile: ${String(profileName)}`);
+  let model = spec.fixedModel;
+  if (!model) {
+    model = spec.allowedModels.includes(requestedModel) ? requestedModel : spec.defaultModel;
+  }
+  return {
+    name: profileName,
+    model,
+    thinkingLevel: spec.thinkingLevel,
+    maxOutputTokens: spec.maxOutputTokens,
+    mediaResolution: spec.mediaResolution || null,
+  };
+}
 
 // Claude API endpoint + headers (browser-direct via anthropic-dangerous-direct-browser-access)
 const CLAUDE_ENDPOINT = 'https://api.anthropic.com/v1/messages';
@@ -1087,23 +1190,23 @@ const TAITRA_DEFAULT_KB = {
   // Ken use case: 偶爾只需快速翻譯不需 register/compliance/glossary 把關 → 一鍵關 QA。
   settings: {
     polish_enabled: true,                 // v1.9.4 — default ON; was false in v1.9. Existing user's explicit false survives migration via deepMerge.
-    // v1.11 — core speed/stability controls.
-    // Stable default avoids preview-model shutdown risk; users can still opt into faster preview models.
-    translation_model: 'gemini-2.5-flash',
+    // v1.12.1 — approved GA Gemini defaults. Legacy persisted model IDs are
+    // normalized per setting during KB load/import and again at runtime.
+    translation_model: 'gemini-3.5-flash-lite',
     translation_batch_concurrency: 2,      // per language; 1 = safest, 2 = balanced speed, 3+ = quota-heavy
     gemini_concurrency_limit: 3,           // global browser-direct Gemini calls across all languages / OCR / polish
     cleanliness_auto_repair: true,         // run one targeted repair pass for high-confidence note/QA-prose contamination
     consistency_audit: true,               // v1.12 — deterministic segment-layer audit (warn-only; report always packaged)
     claude_model: 'claude-opus-4-7',      // default per skill doc 2026-04-25 — used for QA
-    // v1.11 — Polish default moved to stable Gemini 2.5 Flash.
+    // v1.12.1 — Gemini polish defaults to 3.6 Flash + medium.
     // 自動 detect provider: 'gemini-' 開頭走 Gemini path; 'claude-' 走 Claude path (opt-in).
-    polish_model: 'gemini-2.5-flash',
+    polish_model: 'gemini-3.6-flash',
     polish_effort: 'low',                 // low/medium — polish doesn't need deep thinking
     qa_enabled: true,                     // v1.9 — default ON (preserves prior behavior); OFF skips Claude QA + auto-correction loop
     qa_effort: 'high',                    // QA benefits from adaptive thinking
     // v1.0 — Vision OCR
     ocr_enabled: false,                   // v1.9 — default OFF; user opts in via Step 02 toggle (auto-runs only if docx contains images, but enable required first)
-    vision_model: 'gemini-3.1-pro-preview', // Pro for OCR accuracy (vs Flash-Lite)
+    vision_model: 'gemini-3.5-flash-lite', // Cost-first route approved for v1.12.1; quality requires real-fixture A/B.
     // v1.0 — Auto-correction loop (QA-driven retry)
     auto_correct_max_retries: 2,          // 0 disables; default 2
     // v1.1 — Which QA severities trigger retry AND get applied as suggested_fix.
@@ -1584,6 +1687,10 @@ const state = {
   kbSuggestions: [],
   imageTexts: [],
   imageTranslations: {},
+  ocrRun: {
+    items: [],
+    coverage: { status: 'disabled', attempted: 0, succeeded: 0, failed: 0, failures: [] },
+  },
   // v1.10 — strategyBundle from generateStrategyBundle (one-time per job in doTranslate).
   //   null when: strategy_enabled=OFF, no Claude API key, OR doTranslate's outer try/catch
   //              caught a failure that prevented bundle creation entirely.
@@ -2701,46 +2808,121 @@ function buildTargetStrategyPrompt(targetLang, kb) {
 
 // ============================================================
 // §2.4 — Gemini API
-// v1.11 speed/stability changes:
-//   - stable-model defaults + model fallback for 400/404 preview shutdowns
-//   - low-temperature JSON mode for deterministic translation output
-//   - Retry-After aware backoff for 429/5xx/timeouts
+// v1.12.1 model-compatibility contract:
+//   - semantic profiles own exact model, thinking level, and output headroom
+//   - no deprecated sampling knobs and no cross-model fallback
+//   - finishReason is classified before JSON parsing
+//   - Retry-After aware same-model backoff for 429/5xx/timeouts
 //   - global Gemini concurrency limiter shared by translation / polish / OCR
 // ============================================================
-function buildGeminiGenerationConfig(model, intent = 'json') {
+class GeminiHttpError extends Error {
+  constructor(status, message, retryAfterMs = 0) {
+    super(message);
+    this.name = 'GeminiHttpError';
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+    this.isBatchSplittable = false;
+  }
+}
+
+class GeminiResponseError extends Error {
+  constructor(profileName, reason, message = '') {
+    super(message || `Gemini ${profileName} response incomplete (${reason})`);
+    this.name = 'GeminiResponseError';
+    this.profileName = profileName;
+    this.finishReason = reason;
+    this.isBatchSplittable = false;
+  }
+}
+
+class GeminiTruncationError extends GeminiResponseError {
+  constructor(profileName) {
+    super(profileName, 'MAX_TOKENS', `Gemini ${profileName} response truncated (MAX_TOKENS)`);
+    this.name = 'GeminiTruncationError';
+    this.isTruncation = true;
+    this.isBatchSplittable = true;
+  }
+}
+
+class GeminiBatchValidationError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'GeminiBatchValidationError';
+    this.isBatchSplittable = true;
+  }
+}
+
+function buildGeminiGenerationConfig(profile, { responseSchema = null } = {}) {
+  if (!profile || typeof profile !== 'object') throw new Error('Gemini request profile is required');
+  if (!['low', 'medium', 'high'].includes(profile.thinkingLevel)) {
+    throw new Error(`Invalid Gemini thinking level for ${profile.name}: ${String(profile.thinkingLevel)}`);
+  }
+  if (!Number.isInteger(profile.maxOutputTokens) || profile.maxOutputTokens < 1 || profile.maxOutputTokens > 65536) {
+    throw new Error(`Invalid Gemini maxOutputTokens for ${profile.name}: ${String(profile.maxOutputTokens)}`);
+  }
   const cfg = {
     responseMimeType: 'application/json',
-    temperature: 0.2,
-    topP: 0.8,
-    candidateCount: 1,
+    maxOutputTokens: profile.maxOutputTokens,
+    thinkingConfig: { thinkingLevel: profile.thinkingLevel },
   };
-  // Current Gemini 3 docs expose thinkingLevel. Keep it LOW for translation/JSON
-  // tasks to reduce latency while still letting the model resolve tricky cases.
-  // Avoid applying this to 2.5 models because thinking knobs differ by model family.
-  if (model && model.startsWith('gemini-3')) {
-    cfg.thinkingConfig = { thinkingLevel: 'LOW' };
-  }
+  if (profile.mediaResolution) cfg.mediaResolution = profile.mediaResolution;
+  if (responseSchema) cfg.responseSchema = responseSchema;
   return cfg;
 }
 
-function isGeminiModelUnavailable(err) {
-  const msg = String(err?.message || '');
-  return err?.status === 404 ||
-         (err?.status === 400 && /model|not found|INVALID_ARGUMENT|unsupported|deprecated|shut down/i.test(msg));
+function logGeminiUsage(profile, finishReason, usage = {}) {
+  // Keep "missing" distinct from a genuine zero. A missing thoughts count is
+  // not evidence that thinking ran with zero tokens.
+  const scalar = key => Number.isFinite(usage?.[key]) ? usage[key] : 'missing';
+  log(`[Gemini usage] profile=${profile.name} model=${profile.model} finish=${finishReason} ` +
+      `prompt=${scalar('promptTokenCount')} output=${scalar('candidatesTokenCount')} ` +
+      `thoughts=${scalar('thoughtsTokenCount')} total=${scalar('totalTokenCount')}`);
 }
 
-async function callGemini(apiKey, model, prompt, payload, opts = {}) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const body = {
-    contents: [{ parts: [{ text: prompt + '\n\nInput:\n' + JSON.stringify(payload) }] }],
-    generationConfig: buildGeminiGenerationConfig(model, opts.intent || 'json')
-  };
+function decodeGeminiJsonResponse(json, profile, { requireJson = false } = {}) {
+  const candidate = json?.candidates?.[0];
+  const promptBlockReason = json?.promptFeedback?.blockReason;
+  const finishReason = !candidate
+    ? (promptBlockReason ? `PROMPT_${promptBlockReason}` : 'MISSING_CANDIDATE')
+    : (candidate.finishReason || 'MISSING_FINISH_REASON');
+  logGeminiUsage(profile, finishReason, json?.usageMetadata || {});
+  if (finishReason === 'MAX_TOKENS') throw new GeminiTruncationError(profile.name);
+  if (finishReason !== 'STOP') throw new GeminiResponseError(profile.name, finishReason);
+  const parts = candidate?.content?.parts;
+  if (!Array.isArray(parts)) throw new GeminiResponseError(profile.name, 'EMPTY_CONTENT');
+  const text = parts.filter(p => !p?.thought).map(p => p?.text || '').join('');
+  if (!text.trim()) throw new GeminiResponseError(profile.name, 'EMPTY_CONTENT');
+  const parsed = safeParseModelJson(text);
+  if (parsed == null && requireJson) throw new GeminiResponseError(profile.name, 'INVALID_JSON');
+  return parsed;
+}
+
+function classifyGeminiFailure(err) {
+  if (err?.finishReason) return String(err.finishReason);
+  if (Number.isInteger(err?.status)) return `HTTP_${err.status}`;
+  if (err?.name === 'AbortError') return 'TIMEOUT';
+  return 'ERROR';
+}
+
+function parseGeminiRetryAfterMs(headers, nowMs = Date.now()) {
+  const vendorMs = Number(headers?.get?.('retry-after-ms'));
+  if (Number.isFinite(vendorMs) && vendorMs > 0) return Math.round(vendorMs);
+  const raw = String(headers?.get?.('retry-after') || '').trim();
+  if (!raw) return 0;
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
+  const dateMs = Date.parse(raw);
+  return Number.isFinite(dateMs) ? Math.max(0, dateMs - nowMs) : 0;
+}
+
+async function postGeminiRequest(apiKey, profile, body, { timeoutMs = 120000, requireJson = false } = {}) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${profile.model}:generateContent`;
 
   // Important: the timeout starts when the request actually leaves the browser,
   // not while it is waiting in the global concurrency queue.
   const resp = await runGeminiLimited(async () => {
     const ctrl = new AbortController();
-    const timeoutId = setTimeout(() => ctrl.abort(), opts.timeoutMs || 120000);
+    const timeoutId = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       return await fetch(url, {
         method: 'POST',
@@ -2755,52 +2937,52 @@ async function callGemini(apiKey, model, prompt, payload, opts = {}) {
 
   if (!resp.ok) {
     const errText = await resp.text().catch(() => '');
-    const e = new Error(`Gemini API ${resp.status}: ${errText.slice(0,300)}`);
-    e.status = resp.status;
-    const raMs = parseInt(resp.headers.get('retry-after-ms') || '0', 10);
-    const raSec = parseInt(resp.headers.get('retry-after') || '0', 10);
-    e.retryAfterMs = raMs > 0 ? raMs : raSec * 1000;
-    throw e;
+    const retryAfterMs = parseGeminiRetryAfterMs(resp.headers);
+    throw new GeminiHttpError(
+      resp.status,
+      `Gemini API ${resp.status}: ${errText.slice(0,300)}`,
+      retryAfterMs,
+    );
   }
   const json = await resp.json();
-  const parts = json.candidates?.[0]?.content?.parts || [];
-  const textParts = parts.filter(p => !p.thought).map(p => p.text || '').join('');
-  return safeParseModelJson(textParts);
+  return decodeGeminiJsonResponse(json, profile, { requireJson });
+}
+
+async function callGemini(apiKey, model, prompt, payload, opts = {}) {
+  const profile = resolveGeminiRequestProfile(opts.profile || 'translation', model);
+  const userText = prompt + '\n\nInput:\n' + JSON.stringify(payload);
+  if (!userText.trim()) throw new Error(`Gemini ${profile.name} requires a non-empty final user turn`);
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: userText }] }],
+    generationConfig: buildGeminiGenerationConfig(profile, {
+      responseSchema: opts.responseSchema || null,
+    }),
+  };
+  if (opts.systemInstruction) {
+    body.systemInstruction = { parts: [{ text: String(opts.systemInstruction) }] };
+  }
+  return postGeminiRequest(apiKey, profile, body, opts);
 }
 
 async function callGeminiWithRetry(apiKey, model, prompt, payload, maxRetries = 3, opts = {}) {
   let lastErr;
-  const fallbackModel = opts.fallbackModel || MODELS.translation_fallback || 'gemini-2.5-flash';
-  const modelQueue = [model];
-  if (opts.allowModelFallback !== false && model && model !== fallbackModel) modelQueue.push(fallbackModel);
-
-  for (let mIdx = 0; mIdx < modelQueue.length; mIdx++) {
-    const candidateModel = modelQueue[mIdx];
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try { return await callGemini(apiKey, candidateModel, prompt, payload, opts); }
-      catch (err) {
-        lastErr = err;
-        const is429    = err.status === 429 || /\b429\b/.test(err.message || '');
-        const is5xx    = (err.status >= 500 && err.status < 600) || /\b5\d\d\b/.test(err.message || '');
-        const isTimeout = err.name === 'AbortError';
-        const unavailable = isGeminiModelUnavailable(err);
-
-        // If the selected preview model disappeared or rejects a newer parameter,
-        // fail over once to the stable default instead of killing the whole job.
-        if (unavailable && mIdx < modelQueue.length - 1) {
-          log(`[Gemini] ${candidateModel} 無法使用（${err.status || 'error'}），改用備援 ${modelQueue[mIdx + 1]}`);
-          break;
-        }
-        if (attempt === maxRetries || (!is429 && !is5xx && !isTimeout)) throw err;
-        let delay;
-        if (is429 && err.retryAfterMs > 0) {
-          delay = Math.min(err.retryAfterMs + Math.random() * 750, 90000);
-        } else {
-          delay = Math.min(1200 * Math.pow(2, attempt) + Math.random() * 800, 45000);
-        }
-        log(`[Gemini 重試] ${candidateModel} 第 ${attempt+1}/${maxRetries} 次（${is429?'429':is5xx?'5xx':'timeout'}），${Math.round(delay)}ms`);
-        await sleep(delay);
+  const profile = resolveGeminiRequestProfile(opts.profile || 'translation', model);
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try { return await callGemini(apiKey, profile.model, prompt, payload, { ...opts, profile: profile.name }); }
+    catch (err) {
+      lastErr = err;
+      const is429 = err.status === 429;
+      const is5xx = err.status >= 500 && err.status < 600;
+      const isTimeout = err.name === 'AbortError';
+      if (attempt === maxRetries || (!is429 && !is5xx && !isTimeout)) throw err;
+      let delay;
+      if (is429 && err.retryAfterMs > 0) {
+        delay = Math.min(err.retryAfterMs + Math.random() * 750, 90000);
+      } else {
+        delay = Math.min(1200 * Math.pow(2, attempt) + Math.random() * 800, 45000);
       }
+      log(`[Gemini 重試] ${profile.model} 第 ${attempt+1}/${maxRetries} 次（${is429?'429':is5xx?'5xx':'timeout'}），${Math.round(delay)}ms`);
+      await sleep(delay);
     }
   }
   throw lastErr;
@@ -3011,19 +3193,26 @@ function validateBatchResponse(batch, dataRes) {
 // fail loud instead: one repair-prompt retry, then throw and surface a clean
 // per-language error in the UI rather than ship English in a non-English docx.
 
-async function callBatchWithValidation(apiKey, model, prompt, payload, batch, langCode='?') {
-  let dataRes = await callGeminiWithRetry(apiKey, model, prompt, payload);
+async function callBatchWithValidation(apiKey, model, prompt, payload, batch, langCode='?', profileName='translation') {
+  let dataRes = await callGeminiWithRetry(
+    apiKey, model, prompt, payload, 3, { profile: profileName },
+  );
   let check = validateBatchResponse(batch, dataRes);
   if (check.ok) return dataRes;
 
   log(`[QG][${langCode}] 重新 prompt：${check.reason}`);
   const repairPrompt = prompt + `\n\n[REPAIR NEEDED] ${check.reason}. Return ALL ${batch.length} items with correct ids AND preserved {{N}} tag sequence (same tag ids in the same order as source). Tags whose content is a single \\t (TAB) or \\n (newline) MUST keep that exact character — do not replace with space, merge into surrounding text, or omit.`;
-  dataRes = await callGeminiWithRetry(apiKey, model, repairPrompt, payload);
+  const repairProfile = profileName === 'translation' ? 'formatRepair' : profileName;
+  dataRes = await callGeminiWithRetry(
+    apiKey, model, repairPrompt, payload, 3, { profile: repairProfile },
+  );
   check = validateBatchResponse(batch, dataRes);
   if (check.ok) return dataRes;
 
   log(`[QG][${langCode}] 失敗：${check.reason}`);
-  throw new Error(`Quality Guard failed for ${langCode} (batch of ${batch.length} segs): ${check.reason}`);
+  throw new GeminiBatchValidationError(
+    `Quality Guard failed for ${langCode} (batch of ${batch.length} segs): ${check.reason}`,
+  );
 }
 
 // §2.8 — Dynamic batching / §2.9 — Dedup
@@ -3088,13 +3277,15 @@ async function translateBatch(batch, context, apiKey, model) {
   }));
   let results;
   try {
-    results = await callBatchWithValidation(apiKey, model, prompt, payload, batch, context.targetLang.code);
+    results = await callBatchWithValidation(
+      apiKey, model, prompt, payload, batch, context.targetLang.code, 'translation',
+    );
   } catch (err) {
     // v1.9.5 — If a tag-heavy batch still fails after the repair prompt, retry
     // with smaller batches. This keeps one fragile segment from failing the
     // whole language while preserving fail-loud behavior for an irreparable
     // single segment.
-    if (batch.length <= 1) throw err;
+    if (!err?.isBatchSplittable || batch.length <= 1) throw err;
     const mid = Math.ceil(batch.length / 2);
     log(`[QG][${context.targetLang.code}] batch ${batch.length} failed after repair; splitting into ${mid}+${batch.length - mid}`);
     await translateBatch(batch.slice(0, mid), context, apiKey, model);
@@ -3133,7 +3324,9 @@ async function translateBatch(batch, context, apiKey, model) {
  * Callers MUST keep their try/catch: an incomplete response now throws instead
  * of silently committing a partial batch (5094-5130, 5160-5176).
  */
-async function retranslateWithCorrections(segsToFix, criticalIssues, context, apiKey, model) {
+async function retranslateWithCorrections(
+  segsToFix, criticalIssues, context, apiKey, model, profileName = 'cleanlinessRepair',
+) {
   const attempted = segsToFix.length;
 
   // R1 — snapshot every mutable field BEFORE touching anything, so a throw can
@@ -3204,7 +3397,9 @@ async function retranslateWithCorrections(segsToFix, criticalIssues, context, ap
 
   let results;
   try {
-    results = await callBatchWithValidation(apiKey, model, prompt, payload, segsToFix, context.targetLang.code);
+    results = await callBatchWithValidation(
+      apiKey, model, prompt, payload, segsToFix, context.targetLang.code, profileName,
+    );
   } catch (err) {
     // R1 — nothing was mutated yet, but roll back defensively so this function
     // has exactly one exit contract: on throw, state is untouched.
@@ -5251,34 +5446,45 @@ async function polishBatch(batch, context, apiKeys, polishModel, effort) {
     source: stripTags(s.source),
     translation: stripTags(s.target),
   }));
-  const isGemini = polishModel.startsWith('gemini-');
+  const originals = batch.map(s => ({ id: s.id, target: s.target }));
+  const isGemini = [GEMINI_MODEL_IDS.flash, GEMINI_MODEL_IDS.flashLite].includes(polishModel);
   try {
     let parsed;
     if (isGemini) {
       const fullPrompt = systemPrompt + `\n\nPolish these translations. Return a JSON array of {id, target} only.`;
-      parsed = await callGeminiWithRetry(apiKeys.gemini, polishModel, fullPrompt, payload);
+      parsed = await callGeminiWithRetry(
+        apiKeys.gemini, polishModel, fullPrompt, payload, 3, { profile: 'polish' },
+      );
     } else {
       const userContent = `Polish these translations. Return JSON array only:\n\n${JSON.stringify(payload)}`;
       const { text } = await callClaudeWithRetry(apiKeys.claude, polishModel, systemPrompt, userContent,
         { effort, maxTokens: 16000 });
       parsed = safeParseModelJson(text);
     }
-    if (!Array.isArray(parsed)) {
-      log(`[潤稿] 回應無效，保留原譯`);
-      return batch.map(s => ({ id: s.id, target: s.target }));
+    if (!Array.isArray(parsed) || parsed.length !== batch.length) {
+      throw new GeminiResponseError('polish', 'INVALID_SCHEMA', 'Polish response count mismatch');
     }
-    return parsed.map(p => {
-      const orig = batch.find(s => s.id === p.id);
-      if (!orig) return p;
-      if (typeof p.target !== 'string' || !p.target.trim()) {
-        return { id: p.id, target: orig.target };
+    const expectedIds = new Set(batch.map(s => s.id));
+    const receivedIds = new Set();
+    for (const item of parsed) {
+      if (!item || !expectedIds.has(item.id) || receivedIds.has(item.id) ||
+          typeof item.target !== 'string' || !item.target.trim()) {
+        throw new GeminiResponseError('polish', 'INVALID_SCHEMA', 'Polish response ids/targets are incomplete');
       }
+      receivedIds.add(item.id);
+    }
+    const items = parsed.map(p => {
+      const orig = batch.find(s => s.id === p.id);
       const polished = rewrapTagsFromSource(p.target, orig.source);
       return { id: p.id, target: polished };
     });
+    return { items, status: 'ok', reason: null };
   } catch (err) {
-    log(`[潤稿] 失敗（${err.message?.slice(0, 100)}），保留原譯`);
-    return batch.map(s => ({ id: s.id, target: s.target }));
+    const reason = classifyGeminiFailure(err) === 'ERROR'
+      ? (err?.finishReason || 'INVALID_RESPONSE')
+      : classifyGeminiFailure(err);
+    log(`[潤稿] incomplete=${reason}（${err.message?.slice(0, 100)}），整批保留原譯`);
+    return { items: originals, status: 'incomplete', reason };
   }
 }
 
@@ -5296,19 +5502,26 @@ async function polishAllSegments(segments, context, apiKeys, polishModel, effort
     s => s.target?.trim() && s.refs?.some(r => r.isStructural)
   ).length;
   if (skippedStructural) log(`[潤稿] 跳過 ${skippedStructural} 段含 tab/br 結構標記的段落（A-2 safe mode）`);
-  if (todos.length === 0) return;
+  if (todos.length === 0) return { status: 'skipped', incompleteBatches: 0 };
   const batches = prepareDynamicBatches(todos, 40, 8000);
-  const provider = polishModel.startsWith('gemini-') ? 'Gemini' : 'Claude';
+  const provider = [GEMINI_MODEL_IDS.flash, GEMINI_MODEL_IDS.flashLite].includes(polishModel)
+    ? 'Gemini' : 'Claude';
   log(`[潤稿] ${todos.length} 段，分 ${batches.length} 批次，provider=${provider}，model=${polishModel}`);
+  let incompleteBatches = 0;
   for (let i = 0; i < batches.length; i++) {
-    const polished = await polishBatch(batches[i], context, apiKeys, polishModel, effort);
-    polished.forEach(p => {
+    const outcome = await polishBatch(batches[i], context, apiKeys, polishModel, effort);
+    if (outcome.status !== 'ok') incompleteBatches++;
+    outcome.items.forEach(p => {
       const seg = segments.find(s => s.id === p.id);
       if (seg && p.target) seg.target = p.target;
     });
     onProgress?.(i + 1, batches.length);
     if (i < batches.length - 1) await new Promise(r => setTimeout(r, 1000));
   }
+  return {
+    status: incompleteBatches > 0 ? 'incomplete' : 'ok',
+    incompleteBatches,
+  };
 }
 
 // ============================================================
@@ -5628,7 +5841,7 @@ function generateCombinedQAReport(results, jobId, sourceFilename) {
     ``,
     `Source:    ${sourceFilename}`,
     `Generated: ${new Date().toISOString()}`,
-    `Tool:      TAITRA_Translator_v1.12.0`,
+    `Tool:      TAITRA_Translator_v1.12.1`,
     ``,
     `## Overall Summary`,
     ``,
@@ -5767,53 +5980,68 @@ async function blobToBase64(blob) {
   return Buffer.from(ab).toString('base64');
 }
 
+const OCR_RESPONSE_SCHEMA = Object.freeze({
+  type: 'ARRAY',
+  items: Object.freeze({
+    type: 'OBJECT',
+    properties: Object.freeze({
+      text: Object.freeze({ type: 'STRING' }),
+      position: Object.freeze({ type: 'STRING' }),
+    }),
+    required: Object.freeze(['text']),
+  }),
+});
+
+const OCR_SYSTEM_INSTRUCTION =
+  `You are a high-recall document-image OCR engine. Extract visible text faithfully, ` +
+  `preserve its original language, and never translate or explain it. If text is ` +
+  `unclear or unreadable, do not guess, complete, or invent it.`;
+
 async function callGeminiVisionOCR(apiKey, model, base64Image, mimeType) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const profile = resolveGeminiRequestProfile('visionOcr', model);
   const prompt =
     `Extract ALL visible text from this image (banner, poster, infographic, etc.).\n` +
     `Return a JSON array: [{"text": "<text content>", "position": "top" | "middle" | "bottom"}]\n` +
     `Group related text by visual proximity (e.g. a heading + subheading on top → two items both position "top").\n` +
-    `Preserve the original language of each text segment (do NOT translate).\n` +
     `If no readable text is present, return [].\n` +
     `Output JSON array only, no prose, no markdown fences.`;
   const body = {
+    systemInstruction: { parts: [{ text: OCR_SYSTEM_INSTRUCTION }] },
     contents: [{
+      role: 'user',
       parts: [
         { text: prompt },
         { inline_data: { mime_type: mimeType, data: base64Image } }
       ]
     }],
-    generationConfig: buildGeminiGenerationConfig(model, 'vision-ocr')
+    generationConfig: buildGeminiGenerationConfig(profile, { responseSchema: OCR_RESPONSE_SCHEMA }),
   };
-  const ctrl = new AbortController();
-  const timeoutId = setTimeout(() => ctrl.abort(), 90000);
-  try {
-    const resp = await runGeminiLimited(() => fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(body),
-      signal: ctrl.signal
-    }));
-    if (!resp.ok) throw new Error(`Gemini Vision ${resp.status}: ${(await resp.text().catch(()=>''))?.slice(0,200)}`);
-    const json = await resp.json();
-    const parts = json.candidates?.[0]?.content?.parts || [];
-    const text = parts.filter(p => !p.thought).map(p => p.text || '').join('');
-    return safeParseModelJson(text) || [];
-  } finally {
-    clearTimeout(timeoutId);
-  }
+  const parsed = await postGeminiRequest(apiKey, profile, body, {
+    timeoutMs: 90000,
+    requireJson: true,
+  });
+  if (!Array.isArray(parsed)) throw new GeminiResponseError('visionOcr', 'INVALID_SCHEMA');
+  return parsed;
 }
 
 /**
- * @returns Array<{ image: string, texts: Array<{text, position}> }>
+ * @returns {{items:Array<{image:string,texts:Array<{text,position}>}>,
+ *            coverage:{status:string,attempted:number,succeeded:number,failed:number,failures:Array}}}
  */
 async function extractImageTexts(zipBuf, apiKey, visionModel, onProgress) {
   const zip = await JSZip.loadAsync(zipBuf);
   const imageFiles = Object.keys(zip.files).filter(f => /^word\/media\/.*\.(png|jpe?g)$/i.test(f));
-  if (imageFiles.length === 0) return [];
+  if (imageFiles.length === 0) {
+    return {
+      items: [],
+      coverage: { status: 'not_applicable', attempted: 0, succeeded: 0, failed: 0, failures: [] },
+    };
+  }
 
   log(`[OCR] 偵測到 ${imageFiles.length} 張圖（model=${visionModel}）`);
   const results = [];
+  const failures = [];
+  let succeeded = 0;
   for (let i = 0; i < imageFiles.length; i++) {
     const imgPath = imageFiles[i];
     const shortName = imgPath.replace('word/media/', '');
@@ -5825,6 +6053,7 @@ async function extractImageTexts(zipBuf, apiKey, visionModel, onProgress) {
       const ext = imgPath.toLowerCase().split('.').pop();
       const mimeType = ext === 'png' ? 'image/png' : 'image/jpeg';
       const ocr = await callGeminiVisionOCR(apiKey, visionModel, base64, mimeType);
+      succeeded++;
       const cleaned = (Array.isArray(ocr) ? ocr : [])
         .filter(t => t && typeof t.text === 'string' && t.text.trim())
         .map(t => ({ text: t.text.trim(), position: t.position || 'unknown' }));
@@ -5833,13 +6062,26 @@ async function extractImageTexts(zipBuf, apiKey, visionModel, onProgress) {
         results.push({ image: shortName, texts: cleaned });
       }
     } catch (err) {
-      log(`[OCR] ${shortName} 失敗：${err.message?.slice(0,120)}`);
+      const reason = classifyGeminiFailure(err);
+      failures.push({ image: shortName, reason });
+      log(`[OCR] ${shortName} incomplete=${reason}：${err.message?.slice(0,120)}`);
     }
     // Tiny pacing between images
     if (i < imageFiles.length - 1) await sleep(600);
   }
   onProgress?.(imageFiles.length, imageFiles.length, 'done');
-  return results;
+  const failed = failures.length;
+  const status = failed === 0 ? 'complete' : (succeeded > 0 ? 'partial' : 'unavailable');
+  return {
+    items: results,
+    coverage: {
+      status,
+      attempted: imageFiles.length,
+      succeeded,
+      failed,
+      failures,
+    },
+  };
 }
 
 /**
@@ -5855,13 +6097,22 @@ async function translateImageTexts(imageTexts, targetLangCodes, apiKeys, kb) {
   const uniqueSet = new Set();
   imageTexts.forEach(img => img.texts.forEach(t => uniqueSet.add(t.text)));
   const textList = [...uniqueSet];
-  if (textList.length === 0) return {};
+  if (textList.length === 0) {
+    return {
+      translations: {},
+      coverage: { status: 'not_applicable', attempted: 0, succeeded: 0, failed: 0, failures: [] },
+    };
+  }
   log(`[OCR] 翻譯 ${textList.length} 個文字到 ${targetLangCodes.length} 種語言`);
 
   const out = {};
+  const failures = [];
+  let attempted = 0;
+  let succeeded = 0;
   for (const langCode of targetLangCodes) {
     const lang = LANGS.find(l => l.code === langCode);
     if (!lang) continue;
+    attempted++;
     const context = {
       sourceLang: 'en',
       targetLang: lang,
@@ -5886,22 +6137,65 @@ async function translateImageTexts(imageTexts, targetLangCodes, apiKeys, kb) {
         await translateBatch(batches[bi], context, apiKeys.gemini, kb.settings?.translation_model || MODELS.translation);
         if (bi < batches.length - 1) await sleep(800);
       }
-      out[langCode] = {};
+      const translated = {};
       pseudo.forEach(s => {
         let tgt = stripTags(s.target || '');
         if (s.source_sentinel?.mapping?.length) {
           tgt = unwrapDNTSentinels(tgt, s.source_sentinel.mapping);
         }
-        out[langCode][textList[s.id]] = tgt || textList[s.id];  // fallback to source
+        if (!tgt.trim()) {
+          throw new GeminiResponseError(
+            'translation', 'EMPTY_TARGET',
+            `OCR text translation returned an empty target for ${langCode} item ${s.id}`,
+          );
+        }
+        translated[textList[s.id]] = tgt;
       });
+      out[langCode] = translated;
       log(`[OCR] ${langCode}：翻譯 ${Object.keys(out[langCode]).length} 個文字`);
+      succeeded++;
     } catch (err) {
-      log(`[OCR] ${langCode} 翻譯失敗：${err.message?.slice(0,120)}`);
+      const reason = classifyGeminiFailure(err);
+      failures.push({ lang: langCode, reason });
+      log(`[OCR] ${langCode} 翻譯 incomplete=${reason}：${err.message?.slice(0,120)}`);
       out[langCode] = {};
-      textList.forEach(t => { out[langCode][t] = t; }); // fallback to source
+      // Keep the TSV structurally complete, but the shared coverage carrier
+      // marks these source echoes as incomplete delivery rather than success.
+      textList.forEach(t => { out[langCode][t] = t; });
     }
   }
-  return out;
+  const failed = failures.length;
+  const status = attempted === 0
+    ? 'not_applicable'
+    : (failed === 0 ? 'complete' : (succeeded > 0 ? 'partial' : 'unavailable'));
+  return {
+    translations: out,
+    coverage: { status, attempted, succeeded, failed, failures },
+  };
+}
+
+function mergeOcrCoverage(extractionRun, translationCoverage) {
+  const extraction = extractionRun?.coverage || {
+    status: 'unavailable', attempted: 0, succeeded: 0, failed: 0, failures: [],
+  };
+  const translation = translationCoverage || {
+    status: 'not_applicable', attempted: 0, succeeded: 0, failed: 0, failures: [],
+  };
+  let status = extraction.status;
+  if (extraction.status === 'complete' && ['partial', 'unavailable'].includes(translation.status)) {
+    status = 'partial';
+  } else if (extraction.status === 'complete' && ['complete', 'not_applicable'].includes(translation.status)) {
+    status = 'complete';
+  }
+  return {
+    ...(extractionRun || { items: [] }),
+    coverage: {
+      ...extraction,
+      extraction_status: extraction.status,
+      status,
+      translation: structuredClone(translation),
+    },
+  };
 }
 
 function generateImageTextsTSV(imageTexts, translations, targetLangCodes) {
@@ -6070,13 +6364,14 @@ async function processOneLanguage(zipBuf, sourceFilename, langCode, apiKeys, kb,
   const report = (stage, pct) => onProgress?.(langCode, stage, pct);
   const t0 = performance.now();
 
-  const settings = kb.settings || {};
+  const settings = normalizeModelSettings(kb.settings || {}, `runtime ${langCode}`);
   const translationModel = settings.translation_model || MODELS.translation;
   const translationBatchConcurrency = Math.max(1, parseInt(settings.translation_batch_concurrency || 2, 10));
   const claudeModel = settings.claude_model || 'claude-opus-4-7';
   // v1.8 — Polish 預設 Gemini; auto-detect provider by model id
-  const polishModel = settings.polish_model || 'gemini-2.5-flash';
-  const polishProvider = polishModel.startsWith('gemini-') ? 'gemini' : 'claude';
+  const polishModel = settings.polish_model || GEMINI_MODEL_IDS.flash;
+  const polishProvider = [GEMINI_MODEL_IDS.flash, GEMINI_MODEL_IDS.flashLite].includes(polishModel)
+    ? 'gemini' : 'claude';
   const polishKey = polishProvider === 'gemini' ? apiKeys.gemini : apiKeys.claude;
   const polishEnabled = settings.polish_enabled !== false && !!polishKey;
   const polishEffort = settings.polish_effort || 'low';
@@ -6184,9 +6479,11 @@ async function processOneLanguage(zipBuf, sourceFilename, langCode, apiKeys, kb,
   if (polishEnabled) {
     report('polish', 56);
     try {
-      await polishAllSegments(working, context, apiKeys, polishModel, polishEffort,
-        (i, n) => report('polish', 56 + Math.round(19 * i / n)));
-      polishStatus = 'ok';
+      const polishOutcome = await polishAllSegments(
+        working, context, apiKeys, polishModel, polishEffort,
+        (i, n) => report('polish', 56 + Math.round(19 * i / n)),
+      );
+      polishStatus = polishOutcome?.status || 'incomplete';
     } catch (err) {
       log(`[${langCode}] 潤稿失敗：${err.message?.slice(0, 80)}（繼續使用原譯）`);
       polishStatus = 'failed';
@@ -6249,7 +6546,9 @@ async function processOneLanguage(zipBuf, sourceFilename, langCode, apiKeys, kb,
       let correctionResult = null;
       autoCorrectAttempted += segsToFix.length;
       try {
-        correctionResult = await retranslateWithCorrections(segsToFix, allIssues, context, apiKeys.gemini, translationModel);
+        correctionResult = await retranslateWithCorrections(
+          segsToFix, allIssues, context, apiKeys.gemini, translationModel, 'qaRepair',
+        );
       } catch (err) {
         autoCorrectError = (err?.message ? String(err.message) : String(err)).slice(0, 200);
         log(`[${langCode}] 自動修補第 ${retryCount} 次失敗（交易已回滾，譯文未變動）：${autoCorrectError.slice(0,100)} — 保留前次 QA 結果`);
@@ -6279,7 +6578,13 @@ async function processOneLanguage(zipBuf, sourceFilename, langCode, apiKeys, kb,
       try {
         // Polish the re-translated segs to keep flow consistent
         if (polishEnabled) {
-          await polishAllSegments(segsToFix, context, apiKeys, polishModel, polishEffort, ()=>{});
+          const retryPolishOutcome = await polishAllSegments(
+            segsToFix, context, apiKeys, polishModel, polishEffort, ()=>{},
+          );
+          if (retryPolishOutcome?.status === 'incomplete') {
+            polishStatus = 'incomplete';
+            log(`[${langCode}] QA 修補後潤稿未完整完成；保留安全原譯並標記 polish=incomplete`);
+          }
         }
         // v1.2 — Re-apply deterministic post-process to corrected segs
         segsToFix.forEach(s => { if (s.target) s.target = applyLangPostProcess(s.target, langCode); });
@@ -6365,7 +6670,9 @@ async function processOneLanguage(zipBuf, sourceFilename, langCode, apiKeys, kb,
       cleanlinessRepairAttempted = segsToClean.length;
       log(`[${langCode}] Cleanliness repair：重譯 ${segsToClean.length} 段高可信污染`);
       try {
-        repairResult = await retranslateWithCorrections(segsToClean, repairIssues, context, apiKeys.gemini, translationModel);
+        repairResult = await retranslateWithCorrections(
+          segsToClean, repairIssues, context, apiKeys.gemini, translationModel, 'cleanlinessRepair',
+        );
       } catch (err) {
         // Transaction rolled back inside retranslateWithCorrections: every target
         // is byte-identical to its pre-repair state, so delivery may continue.
@@ -6583,8 +6890,8 @@ async function translateAllLanguages(zipBuf, sourceFilename, targetLangCodes, ap
   // v1.9.5: only throttle when the selected runtime options actually call Claude.
   // Previously, merely storing a Claude key forced the Claude pool even when QA was
   // off and polish used Gemini, preventing true all-language fan-out.
-  const settings = kb.settings || {};
-  const polishModel = settings.polish_model || 'gemini-2.5-flash';
+  const settings = normalizeModelSettings(kb.settings || {}, 'multi-language orchestrator');
+  const polishModel = settings.polish_model || GEMINI_MODEL_IDS.flash;
   const polishUsesClaude = settings.polish_enabled !== false && polishModel.startsWith('claude-');
   const qaUsesClaude = settings.qa_enabled !== false;
   const usingClaude = !!apiKeys.claude && (qaUsesClaude || polishUsesClaude);
@@ -6674,7 +6981,7 @@ function buildQaInputText({ result, sourceFilename, strategyBundle, generatedAt 
     `# ChatGPT 全文 QA 輸入檔 — ${langCode.toUpperCase()}`,
     `# Generated: ${(generatedAt || new Date()).toISOString()}`,
     `# Source: ${sourceFilename || '(unknown)'}`,
-    `# Tool: TAITRA_Translator v1.12.0 (Repair Safety + Segment-Layer Consistency Audit)`,
+    `# Tool: TAITRA_Translator v1.12.1 (Gemini Model Compatibility + Segment-Layer Consistency Audit)`,
     `#`,
     `# 用法：把整份檔案內容貼到 ChatGPT，按下方 prompt template 做評量。`,
     `# 注意：以下譯文文字由 APP 內部 final segments 產生，可能與 DOCX 視覺排版略有差異。`,
@@ -6724,6 +7031,44 @@ async function packageJobOutputs(jobId, sourceFilename, results, kb, extras = {}
   const zip = new JSZip();
   const now = new Date();
   const ts = now.toISOString().replace(/[-:TZ.]/g, '').slice(0, 12); // YYYYMMDDHHmm
+  const manifestSettings = normalizeModelSettings(kb.settings || {}, 'job manifest');
+  const routeEntry = (profileName, requestedModel) => {
+    const route = resolveGeminiRequestProfile(profileName, requestedModel);
+    return { model: route.model, thinking_level: route.thinkingLevel };
+  };
+  const polishIsGemini = [GEMINI_MODEL_IDS.flash, GEMINI_MODEL_IDS.flashLite]
+    .includes(manifestSettings.polish_model);
+  const geminiRoutes = {
+    translation: routeEntry('translation', manifestSettings.translation_model),
+    format_repair: routeEntry('formatRepair', manifestSettings.translation_model),
+    qa_repair: routeEntry('qaRepair', manifestSettings.translation_model),
+    cleanliness_repair: routeEntry('cleanlinessRepair', manifestSettings.translation_model),
+    polish: polishIsGemini
+      ? { provider: 'gemini', ...routeEntry('polish', manifestSettings.polish_model) }
+      : { provider: 'claude', model: manifestSettings.polish_model, thinking_level: null },
+    vision_ocr: routeEntry('visionOcr', manifestSettings.vision_model),
+  };
+  const ocrCoverage = extras.ocrRun?.coverage || {
+    status: manifestSettings.ocr_enabled === false ? 'disabled' : 'not_applicable',
+    attempted: 0, succeeded: 0, failed: 0, failures: [],
+  };
+  const ocrExtraction = {
+    status: ocrCoverage.extraction_status || ocrCoverage.status,
+    attempted_images: ocrCoverage.attempted || 0,
+    succeeded_images: ocrCoverage.succeeded || 0,
+    failed_images: ocrCoverage.failed || 0,
+    failures: ocrCoverage.failures || [],
+  };
+  const rawOcrTranslation = ocrCoverage.translation || {
+    status: 'not_applicable', attempted: 0, succeeded: 0, failed: 0, failures: [],
+  };
+  const ocrTranslation = {
+    status: rawOcrTranslation.status,
+    attempted_languages: rawOcrTranslation.attempted || 0,
+    succeeded_languages: rawOcrTranslation.succeeded || 0,
+    failed_languages: rawOcrTranslation.failed || 0,
+    failures: rawOcrTranslation.failures || [],
+  };
 
   // v1.9 — Flat ZIP layout (ADR-017): docx 全在 root，QA reports 集中在 QA/ 子資料夾，AR README 改名 README_AR.txt 放 root
   for (const r of results) {
@@ -6810,7 +7155,7 @@ async function packageJobOutputs(jobId, sourceFilename, results, kb, extras = {}
 
   // Job manifest
   zip.file('job_manifest.json', JSON.stringify({
-    schema_version: '1.8',  // v1.12 Audit MVP — adds per-language consistency scorecard/samples and consistency_audit setting; independent from KB schema 1.8
+    schema_version: '1.9',  // v1.12.1 — adds resolved Gemini routes and OCR coverage; independent from KB schema 1.8
     // NOTE: this is the JOB MANIFEST schema, independent of the KB schema
     // (TAITRA_DEFAULT_KB.schema_version, currently '1.8', with its own
     // KB_MIGRATIONS chain). v1.12 adds settings.consistency_audit through the
@@ -6818,27 +7163,28 @@ async function packageJobOutputs(jobId, sourceFilename, results, kb, extras = {}
     job_id: jobId,
     source_file: sourceFilename,
     timestamp: now.toISOString(),
-    tool_version: 'TAITRA_Translator_v1.12.0',
+    tool_version: 'TAITRA_Translator_v1.12.1',
     kb_schema_version: kb.schema_version,
     settings: {
-      polish_enabled: !!(kb.settings?.polish_enabled),
-      translation_model: kb.settings?.translation_model || MODELS.translation,
-      translation_batch_concurrency: kb.settings?.translation_batch_concurrency ?? 2,
-      gemini_concurrency_limit: kb.settings?.gemini_concurrency_limit ?? 3,
-      cleanliness_auto_repair: kb.settings?.cleanliness_auto_repair !== false,
-      consistency_audit: kb.settings?.consistency_audit !== false,
-      claude_model: kb.settings?.claude_model || null,
-      polish_model: kb.settings?.polish_model || null,
-      polish_effort: kb.settings?.polish_effort || null,
-      qa_enabled: kb.settings?.qa_enabled !== false,
-      qa_effort: kb.settings?.qa_effort || null,
-      ocr_enabled: kb.settings?.ocr_enabled !== false,
-      vision_model: kb.settings?.vision_model || null,
-      auto_correct_max_retries: kb.settings?.auto_correct_max_retries ?? 2,
-      auto_correct_severities: kb.settings?.auto_correct_severities || ['critical', 'high'],
+      polish_enabled: !!(manifestSettings.polish_enabled),
+      translation_model: manifestSettings.translation_model,
+      translation_batch_concurrency: manifestSettings.translation_batch_concurrency ?? 2,
+      gemini_concurrency_limit: manifestSettings.gemini_concurrency_limit ?? 3,
+      cleanliness_auto_repair: manifestSettings.cleanliness_auto_repair !== false,
+      consistency_audit: manifestSettings.consistency_audit !== false,
+      claude_model: manifestSettings.claude_model || null,
+      polish_model: manifestSettings.polish_model || null,
+      polish_effort: manifestSettings.polish_effort || null,
+      qa_enabled: manifestSettings.qa_enabled !== false,
+      qa_effort: manifestSettings.qa_effort || null,
+      ocr_enabled: manifestSettings.ocr_enabled !== false,
+      vision_model: manifestSettings.vision_model,
+      auto_correct_max_retries: manifestSettings.auto_correct_max_retries ?? 2,
+      auto_correct_severities: manifestSettings.auto_correct_severities || ['critical', 'high'],
       // v1.9.2 cleanup — record bound-SDT mode for parse-result reproducibility
-      translate_bound_sdt: kb.settings?.translate_bound_sdt === true,
+      translate_bound_sdt: manifestSettings.translate_bound_sdt === true,
     },
+    gemini_routes: geminiRoutes,
     languages_success: results.filter(r => !r.error).map(r => ({
       code: r.lang,
       file: r.outputFilename,
@@ -6927,6 +7273,9 @@ async function packageJobOutputs(jobId, sourceFilename, results, kb, extras = {}
       generated_at: extras.strategyBundle?.generatedAt || null,
     },
     ocr: {
+      status: ocrCoverage.status,
+      extraction: ocrExtraction,
+      translation: ocrTranslation,
       images_with_text: extras.imageTexts?.length || 0,
       total_text_elements: (extras.imageTexts || []).reduce((a, img) => a + img.texts.length, 0),
     },
@@ -6941,6 +7290,11 @@ async function packageJobOutputs(jobId, sourceFilename, results, kb, extras = {}
     `Generated:  ${now.toISOString()}`,
     `Source:     ${sourceFilename}`,
     `Languages:  ${results.filter(r => !r.error).map(r => r.lang).join(', ') || '(none)'}`,
+    ...(['partial', 'unavailable'].includes(ocrCoverage.status)
+      ? [`OCR WARNING: delivery incomplete. Extraction ${ocrExtraction.succeeded_images}/${ocrExtraction.attempted_images} image(s); ` +
+         `image-text translation ${ocrTranslation.succeeded_languages}/${ocrTranslation.attempted_languages} target language(s). ` +
+         `See job_manifest.json for stage-specific machine-readable reasons.`]
+      : []),
     // v1.11.1 R1 (rev3) — emit the REASON, not just the code. A language withheld
     // by the C0 delivery gate is otherwise unexplained in the only human-readable
     // artifact in the ZIP — and when it is the sole language, no QA_report.md is
@@ -6964,6 +7318,10 @@ async function packageJobOutputs(jobId, sourceFilename, results, kb, extras = {}
     `  - job_manifest.json                 Machine-readable job metadata + settings + strategy + audit scorecards`,
     `  - README_AR.txt                     Arabic handover notes (RTL design tips)`,
     ``,
+    `v1.12.1 — Gemini model compatibility: semantic request profiles route translation/OCR/repairs`,
+    `          to approved Gemini 3.5 Flash-Lite / 3.6 Flash models with explicit thinking levels;`,
+    `          deprecated sampling and cross-model fallback were removed. finishReason truncation,`,
+    `          polish partial responses, and OCR per-image coverage are now surfaced instead of silent.`,
     `v1.12.0 — Segment-Layer Consistency Audit: deterministic C0b/C1/C2/C3/C6 findings,`,
     `          honest per-check coverage, and a cross-language consistency_report.md. This`,
     `          report does NOT verify final DOCX/TSV artifacts, SmartArt cache, or OCR text.`,
@@ -7038,7 +7396,10 @@ function migrateKB(stored, defaultKB) {
   // deepMerge with default-shaped right-hand side normalizes shape AND fills any
   // newly-added defaults that an older same-version snapshot might be missing.
   if (sourceVer === targetVer) {
-    return deepMergeUserOverDefault(structuredClone(stored), defaultKB);
+    return normalizeKBModelSettings(
+      deepMergeUserOverDefault(structuredClone(stored), defaultKB),
+      `localStorage schema ${sourceVer}`,
+    );
   }
 
   const chain = [];
@@ -7060,7 +7421,10 @@ function migrateKB(stored, defaultKB) {
     current.schema_version = m.to;
   }
 
-  current = deepMergeUserOverDefault(current, defaultKB);
+  current = normalizeKBModelSettings(
+    deepMergeUserOverDefault(current, defaultKB),
+    `KB migration ${sourceVer}→${targetVer}`,
+  );
   console.info(
     `[KB] migrated schema ${sourceVer} → ${targetVer} via ${chain.join(' → ')}; ` +
     `user customizations preserved`
@@ -7111,7 +7475,7 @@ class KBManager {
       this.kb = migrateKB(stored, TAITRA_DEFAULT_KB);
       this._save();
     } else {
-      this.kb = structuredClone(TAITRA_DEFAULT_KB);
+      this.kb = normalizeKBModelSettings(structuredClone(TAITRA_DEFAULT_KB), 'fresh default');
       this._save();
     }
   }
@@ -7132,7 +7496,10 @@ class KBManager {
     // type-symmetry guard fires on a corrupted import. migrateKB at same version
     // is a no-op chain + deepMerge, so no migration log is produced.
     if (sourceVer === tgt || KB_MIGRATIONS[sourceVer]) {
-      this.kb = migrateKB(imported, TAITRA_DEFAULT_KB);
+      this.kb = normalizeKBModelSettings(
+        migrateKB(imported, TAITRA_DEFAULT_KB),
+        `KB import schema ${sourceVer}`,
+      );
       this._save();
       return true;
     }
@@ -7141,7 +7508,7 @@ class KBManager {
       `KB schema version mismatch (${imported.schema_version || '?'} vs ${tgt}); no migration path. ` +
       `Import as-is? Some fields may be missing or unrecognized.`
     )) return false;
-    this.kb = imported;
+    this.kb = normalizeKBModelSettings(imported, `forced future-schema import ${sourceVer}`);
     this._save();
     return true;
   }
@@ -7254,10 +7621,10 @@ window.__test_kb_migration__ = function() {
       check: r => r.settings?.polish_enabled === false,
     },
     {
-      label: '1.2 → user settings kept + new defaults filled',
+      label: '1.2 → unsupported model id sanitized + other user settings kept',
       stored: { schema_version: '1.2', ...baseShape, settings: { polish_enabled: false, claude_model: 'custom-x' } },
       check: r => r.settings?.polish_enabled === false
-                && r.settings?.claude_model === 'custom-x'
+                && r.settings?.claude_model === 'claude-opus-4-7'
                 && Array.isArray(r.settings?.auto_correct_severities),
     },
     {
@@ -7355,6 +7722,36 @@ window.__test_kb_migration__ = function() {
       check: r => r.settings && !Array.isArray(r.settings)
                 && typeof r.settings === 'object'
                 && 'auto_correct_severities' in r.settings,
+    },
+    {
+      label: 'v1.12.1: same-schema retired Gemini ids sanitize per setting',
+      stored: {
+        ...structuredClone(TAITRA_DEFAULT_KB),
+        settings: {
+          ...structuredClone(TAITRA_DEFAULT_KB.settings),
+          translation_model: 'gemini-2.5-pro',
+          vision_model: 'gemini-3.1-pro-preview',
+          polish_model: 'gemini-2.5-flash',
+        },
+      },
+      check: r => r.settings?.translation_model === GEMINI_MODEL_IDS.flashLite
+                && r.settings?.vision_model === GEMINI_MODEL_IDS.flashLite
+                && r.settings?.polish_model === GEMINI_MODEL_IDS.flash,
+    },
+    {
+      label: 'v1.12.1: approved Claude settings survive Gemini sanitization',
+      stored: {
+        ...structuredClone(TAITRA_DEFAULT_KB),
+        settings: {
+          ...structuredClone(TAITRA_DEFAULT_KB.settings),
+          polish_model: 'claude-opus-4-7',
+          claude_model: 'claude-opus-4-6',
+          strategy_model: 'claude-sonnet-4-6',
+        },
+      },
+      check: r => r.settings?.polish_model === 'claude-opus-4-7'
+                && r.settings?.claude_model === 'claude-opus-4-6'
+                && r.settings?.strategy_model === 'claude-sonnet-4-6',
     },
   ];
   let pass = 0;
@@ -9020,7 +9417,7 @@ async function doTranslate() {
   kb.settings.cleanliness_auto_repair = $('cleanliness-repair-toggle')?.checked !== false;
   kb.settings.consistency_audit = $('consistency-audit-toggle')?.checked !== false;
   kb.settings.claude_model = $('claude-model').value;
-  kb.settings.polish_model = $('polish-model')?.value || 'gemini-2.5-flash';
+  kb.settings.polish_model = $('polish-model')?.value || GEMINI_MODEL_IDS.flash;
   kb.settings.ocr_enabled = $('ocr-toggle')?.checked !== false;
   kb.settings.auto_correct_max_retries = parseInt($('auto-correct-max')?.value ?? '2', 10) || 0;
   // v1.1 — severity threshold for auto-correction (CSV → array)
@@ -9032,6 +9429,7 @@ async function doTranslate() {
   // (Codex §E #2 reminder). strategy_max_input_chars is not UI-exposed in MVP — stays at default.
   kb.settings.strategy_enabled = $('strategy-toggle')?.checked !== false;
   kb.settings.strategy_model = $('strategy-model')?.value || kb.settings.strategy_model || 'claude-sonnet-4-6';
+  kb.settings = normalizeModelSettings(kb.settings, 'settings UI save');
   kbManager._save();
 
   const codes = [...document.querySelectorAll('#lang-grid input:checked')].map(i => i.value);
@@ -9049,6 +9447,10 @@ async function doTranslate() {
   state.kbSuggestions = [];
   state.imageTexts = [];
   state.imageTranslations = {};
+  state.ocrRun = {
+    items: [],
+    coverage: { status: 'disabled', attempted: 0, succeeded: 0, failed: 0, failures: [] },
+  };
   state.strategyBundle = null;  // v1.10 — clear strategy carryover; will be set by generateStrategyBundle below if useStrategy
   showStep('step-progress');
   $('log').textContent = '';
@@ -9059,7 +9461,7 @@ async function doTranslate() {
   // v1.9 — qa_enabled toggle (ADR-018) reflected in startup log
   const qaEnabledFlag = kb.settings.qa_enabled !== false;
   const qaMsg = !claudeKey ? 'QA=關（無 Claude key）' : (qaEnabledFlag ? `QA=開（${kb.settings.claude_model}）` : 'QA=關（user 關閉）');
-  const polishMsg = (kb.settings.polish_enabled ? `潤稿=開（${kb.settings.polish_model || 'gemini-2.5-flash'}）` : `潤稿=關`) + ', ' + qaMsg;
+  const polishMsg = (kb.settings.polish_enabled ? `潤稿=開（${kb.settings.polish_model || GEMINI_MODEL_IDS.flash}）` : `潤稿=關`) + ', ' + qaMsg;
   log(`[任務] ${jobId} — ${codes.length} 種語言：${codes.join(', ')} · 翻譯=${kb.settings.translation_model || MODELS.translation} · 批次並行=${kb.settings.translation_batch_concurrency || 2} · ${polishMsg}`);
 
   try {
@@ -9130,29 +9532,52 @@ async function doTranslate() {
     // Runs AFTER per-lang translation so OCR text translations reuse same KB context.
     let imageTexts = [];
     let imageTranslations = {};
+    let ocrRun = {
+      items: [],
+      coverage: { status: 'disabled', attempted: 0, succeeded: 0, failed: 0, failures: [] },
+    };
     if (kb.settings?.ocr_enabled !== false) {
       try {
-        const visionModel = kb.settings?.vision_model || 'gemini-3.1-pro-preview';
-        imageTexts = await extractImageTexts(state.zipBuf, geminiKey, visionModel,
+        const visionModel = normalizeModelSettings(kb.settings || {}, 'OCR runtime').vision_model;
+        ocrRun = await extractImageTexts(state.zipBuf, geminiKey, visionModel,
           (i, n, name) => updateProgressRow('OCR', `image ${i}/${n} ${name||''}`, Math.round(95 * i/Math.max(n,1))));
-        if (imageTexts.length > 0) {
-          imageTranslations = await translateImageTexts(
-            imageTexts,
-            results.filter(r => !r.error).map(r => r.lang),
-            state.apiKeys, kb
+        imageTexts = ocrRun.items;
+        const imageTranslationRun = await translateImageTexts(
+          imageTexts,
+          results.filter(r => !r.error).map(r => r.lang),
+          state.apiKeys, kb,
+        );
+        imageTranslations = imageTranslationRun.translations;
+        ocrRun = mergeOcrCoverage(ocrRun, imageTranslationRun.coverage);
+        if (['partial', 'unavailable'].includes(ocrRun.coverage.status)) {
+          const tr = ocrRun.coverage.translation;
+          log(
+            `[OCR] ⚠ 交付不完整：抽字 ${ocrRun.coverage.succeeded}/${ocrRun.coverage.attempted} 張；` +
+            `圖中文字翻譯 ${tr.succeeded}/${tr.attempted} 種語言；失敗明細將寫入 manifest`,
           );
         }
       } catch (err) {
         log(`[OCR] 因錯誤略過：${err.message?.slice(0, 120)}`);
         imageTexts = [];
+        ocrRun = {
+          items: [],
+          coverage: {
+            status: 'unavailable', attempted: 1, succeeded: 0, failed: 1,
+            failures: [{ image: null, reason: classifyGeminiFailure(err) }],
+            translation: {
+              status: 'not_applicable', attempted: 0, succeeded: 0, failed: 0, failures: [],
+            },
+          },
+        };
       }
     }
     state.imageTexts = imageTexts;
     state.imageTranslations = imageTranslations;
+    state.ocrRun = ocrRun;
 
     log(`[打包] 產生 ZIP…`);
     const pkg = await packageJobOutputs(jobId, state.file.name, results, kbManager.getKB(), {
-      imageTexts, imageTranslations,
+      imageTexts, imageTranslations, ocrRun,
       langCodes: results.filter(r => !r.error).map(r => r.lang),
       strategyBundle: state.strategyBundle,  // v1.10 — pass bundle for ZIP markdown + manifest summary
     });
@@ -9240,6 +9665,17 @@ function renderDone() {
     items.push(`<li>&nbsp;&nbsp;├ QA_report.md<span class="size">合併 QA 報告</span></li>`);
     items.push(`<li>&nbsp;&nbsp;├ consistency_report.md<span class="size">段落層一致性稽核</span></li>`);
     items.push(`<li>&nbsp;&nbsp;├ job_manifest.json<span class="size">metadata</span></li>`);
+    const ocrCoverage = state.ocrRun?.coverage;
+    if (ocrCoverage && ['partial', 'unavailable'].includes(ocrCoverage.status)) {
+      const ocrTranslation = ocrCoverage.translation || {
+        attempted: 0, succeeded: 0, failed: 0,
+      };
+      items.push(
+        `<li style="color:var(--warn)">&nbsp;&nbsp;⚠ OCR 交付不完整` +
+        `<span class="size">抽字 ${ocrCoverage.succeeded}/${ocrCoverage.attempted} 張；` +
+        `圖中文字翻譯 ${ocrTranslation.succeeded}/${ocrTranslation.attempted} 種語言；請查 job_manifest.json</span></li>`,
+      );
+    }
     items.push(`<li>&nbsp;&nbsp;└ README.txt<span class="size">handover notes</span></li>`);
     sum.innerHTML = `<h3>交件包內容</h3><ul>${items.join('')}</ul>`;
   } else {
@@ -9604,6 +10040,10 @@ function doReset() {
   state.kbSuggestions = [];
   state.imageTexts = [];
   state.imageTranslations = {};
+  state.ocrRun = {
+    items: [],
+    coverage: { status: 'disabled', attempted: 0, succeeded: 0, failed: 0, failures: [] },
+  };
   state.strategyBundle = null;  // v1.10 — clear strategy carryover (avoids next job reading stale strategy)
   showStep('step-drop');
 }
@@ -9759,7 +10199,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const pmSel = $('polish-model');
   if (pmSel) {
     pmSel.innerHTML = '';
-    const polishDefault = (kbManager.getKB().settings || {}).polish_model || 'gemini-2.5-flash';
+    const polishDefault = (kbManager.getKB().settings || {}).polish_model || GEMINI_MODEL_IDS.flash;
     MODELS.polish_options.forEach(m => {
       const opt = document.createElement('option');
       opt.value = m.id;
